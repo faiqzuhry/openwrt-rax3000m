@@ -162,16 +162,28 @@ jobs:
         bash kmod-sign bin/packages/aarch64_cortex-a53/luci
         bash kmod-sign bin/packages/aarch64_cortex-a53/packages
 
-    - name: 上传apk
-      env:
-        GITHUB_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+    - name: 检查 ECM MBIM packages
       run: |
-        cd $SOURCE_NAME/bin/packages
-        git init
-        git config --local user.name "github-actions[bot]"
-        git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-        git add .
-        git commit -m "${{ env.tag }}"
-        git branch -M main
-        git remote add origin https://github-action:$GITHUB_TOKEN@github.com/shiyu1314/rax3000m
-        git push -u origin main --force
+        set -e
+        PKG="$SOURCE_NAME/bin/packages/aarch64_cortex-a53"
+
+        echo "===== CHECK ECM ====="
+        find "$PKG" -type f \( \
+          -name 'kmod-usb-net-*.apk' -o \
+          -name 'kmod-usb-net-cdc-ether-*.apk' -o \
+          -name 'kmod-usb-net-cdc-mbim-*.apk' -o \
+          -name 'umbim-*.apk' \
+        \) -print
+
+        test -n "$(find "$PKG" -name 'kmod-usb-net-*.apk' -print -quit)"
+        test -n "$(find "$PKG" -name 'kmod-usb-net-cdc-ether-*.apk' -print -quit)"
+        test -n "$(find "$PKG" -name 'kmod-usb-net-cdc-mbim-*.apk' -print -quit)"
+        test -n "$(find "$PKG" -name 'umbim-*.apk' -print -quit)"
+
+    - name: Upload APK Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: RAX3000M-ECM-MBIM-APK
+        path: openwrt/bin/packages/aarch64_cortex-a53/
+        if-no-files-found: error
+        retention-days: 7
