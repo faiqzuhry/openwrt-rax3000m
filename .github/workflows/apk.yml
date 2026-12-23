@@ -132,6 +132,26 @@ jobs:
         echo -e "$(nproc) thread compile"
         make -j$(nproc) || make -j1 || make -j1 V=s
 
+    - name: Verify kernel package ABI
+      run: |
+        set -e
+
+        EXPECTED="kernel-6.12.122~08bd7ae2421e9c9a33026b1057ad7daa-r1.apk"
+
+        echo "===== SEARCH BUILD KERNEL PACKAGE ====="
+        find "$SOURCE_NAME/bin" -type f -name 'kernel-*.apk' -print
+
+        ACTUAL=$(find "$SOURCE_NAME/bin" -type f \
+          -name "$EXPECTED" -print -quit)
+
+        if [ -z "$ACTUAL" ]; then
+          echo "ERROR: Kernel ABI does not match router!"
+          exit 1
+        fi
+
+        echo "SUCCESS: Kernel package ABI matches router."
+        echo "$ACTUAL"
+
     - name: 查看磁盘使用情况
       if: (!cancelled())
       run: df -hT
