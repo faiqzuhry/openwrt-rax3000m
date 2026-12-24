@@ -142,18 +142,16 @@ jobs:
           # QMI, MBIM, ECM and RNDIS
           CONFIG_PACKAGE_kmod-usb-net-qmi-wwan=y
           CONFIG_PACKAGE_kmod-usb-net-rndis=y
-          CONFIG_PACKAGE_kmod-usb-net-huawei-cdc-ncm=y
           CONFIG_PACKAGE_kmod-usb-net-cdc-ether=y
           CONFIG_PACKAGE_kmod-usb-net-cdc-mbim=y
           CONFIG_PACKAGE_kmod-usb-net-cdc-ncm=y
 
           # Modem utilities
           CONFIG_PACKAGE_adb=y
-          CONFIG_PACKAGE_comgt=y
-          CONFIG_PACKAGE_comgt-ncm=y
           CONFIG_PACKAGE_coreutils-stty=y
           CONFIG_PACKAGE_modemmanager=y
           CONFIG_PACKAGE_mbim-utils=y
+          CONFIG_PACKAGE_umbim=y
           CONFIG_PACKAGE_qmi-utils=y
           CONFIG_PACKAGE_sms-tool=y
           CONFIG_PACKAGE_usb-modeswitch=y
@@ -172,20 +170,26 @@ jobs:
           make defconfig
 
           echo "===== SELECTED MODEM CONFIG ====="
-          grep -E 'CONFIG_PACKAGE_(kmod-usb-(acm|serial|serial-option|serial-qualcomm|serial-wwan|wdm|net-qmi-wwan|net-rndis|net-cdc-ether|net-cdc-mbim)|modemmanager|mbim-utils|qmi-utils|sms-tool|usb-modeswitch|luci-proto)' .config || true
+          grep -E 'CONFIG_PACKAGE_(kmod-usb-(acm|serial|serial-option|serial-qualcomm|serial-wwan|wdm|net-qmi-wwan|net-rndis|net-cdc-ether|net-cdc-mbim|net-cdc-ncm)|adb|coreutils-stty|modemmanager|mbim-utils|umbim|qmi-utils|sms-tool|usb-modeswitch|luci-proto)' .config || true
 
-          echo "===== CHECK REQUIRED SERIAL CONFIG ====="
+          echo "===== CHECK REQUIRED DRIVER CONFIG ====="
+
           for p in \
             kmod-usb-serial \
             kmod-usb-serial-option \
-            kmod-usb-serial-qualcomm \
             kmod-usb-serial-wwan \
-            kmod-usb-wdm; do
+            kmod-usb-wdm \
+            kmod-usb-net-qmi-wwan \
+            kmod-usb-net-cdc-ether \
+            kmod-usb-net-cdc-mbim; do
 
             if ! grep -qx "CONFIG_PACKAGE_${p}=y" .config; then
-              echo "WARNING: $p was not selected by defconfig"
+              echo "ERROR: Required configuration $p is missing!"
+              exit 1
             fi
           done
+
+          echo "All required modem driver configurations selected."
 
       - name: Download dependencies
         id: package
@@ -273,63 +277,74 @@ jobs:
             bash kmod-sign bin/packages/aarch64_cortex-a53/telephony
           fi
 
-      - name: Verify ECM and MBIM packages
+      - name: Verify ECM, MBIM and QMI packages
         run: |
           set -e
-
           PKG="$SOURCE_NAME/bin/packages/aarch64_cortex-a53"
 
-          echo "===== ECM AND MBIM PACKAGES ====="
-
-          find "$PKG" -type f \( \
-            -name 'kmod-usb-net-*.apk' -o \
-            -name 'umbim-*.apk' \
-          \) -print
-
-          test -n "$(find "$PKG" -name 'kmod-usb-net-cdc-ether-*.apk' -print -quit)"
-          test -n "$(find "$PKG" -name 'kmod-usb-net-cdc-mbim-*.apk' -print -quit)"
-          test -n "$(find "$PKG" -name 'umbim-*.apk' -print -quit)"
-
-      - name: Verify Quectel USB serial packages
-        run: |
-          set -e
-
-          PKG="$SOURCE_NAME/bin/packages/aarch64_cortex-a53"
-
-          echo "===== USB SERIAL DRIVERS ====="
+          echo "===== VERIFY NETWORK DRIVERS ====="
 
           for p in \
-            kmod-usb-acm \
-            kmod-usb-serial \
-            kmod-usb-serial-option \
-            kmod-usb-serial-qualcomm \
-            kmod-usb-serial-wwan \
-            kmod-usb-wdm \
-            kmod-usb-net-qmi-wwan; do
+            kmod-usb-net-cdc-ether \
+            kmod-usb-net-cdc-mbim \
+            kmod-usb-net-qmi-wwan \
+            kmod-usb-net-cdc-ncm \
+            kmod-usb-wdm; do
 
             FILE=$(find "$PKG" -type f -name "${p}-*.apk" -print -quit)
 
             if [ -z "$FILE" ]; then
-              echo "WARNING: $p APK not found"
-            else
-              echo "$FILE"
+              echo "ERROR: Required package $p not found!"
+              exit 1
             fi
+
+            echo "OK: $FILE"
+          done
+
+          FILE=$(find "$PKG" -type f -name 'umbim-*.apk' -print -quit)
+
+          if [ -z "$FILE" ]; then
+            echo "ERROR: umbim package not found!"
+            exit 1
+          fi
+
+          echo "OK: $FILE"
+
+      - name: Verify Quectel USB serial packages
+        run: |
+          set -e
+          PKG="$SOURCE_NAME/bin/packages/aarch64_cortex-a53"
+
+          echo "===== VERIFY QUECTEL USB SERIAL DRIVERS ====="
+
+          for p in \
+            kmod-usb-serial \
+            kmod-usb-serial-option \
+            kmod-usb-serial-wwan; do
+
+            FILE=$(find "$PKG" -type f -name "${p}-*.apk" -print -quit)
+
+            if [ -z "$FILE" ]; then
+              echo "ERROR: Required package $p not found!"
+              exit 1
+            fi
+
+            echo "OK: $FILE"
           done
 
       - name: Verify modem utilities
         run: |
           set -e
-
           PKG="$SOURCE_NAME/bin/packages/aarch64_cortex-a53"
 
           echo "===== MODEM APPLICATION PACKAGES ====="
 
           for p in \
             adb \
-            comgt \
             coreutils-stty \
             modemmanager \
             mbim-utils \
+            umbim \
             qmi-utils \
             sms-tool \
             usb-modeswitch \
@@ -342,7 +357,7 @@ jobs:
             if [ -z "$FILE" ]; then
               echo "WARNING: $p APK not found"
             else
-              echo "$FILE"
+              echo "OK: $FILE"
             fi
           done
 
