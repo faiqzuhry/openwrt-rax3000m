@@ -263,6 +263,20 @@ jobs:
 
           echo "FIRMWARE=$PWD" >> "$GITHUB_ENV"
 
+      - name: Diagnose APK repository directories
+        run: |
+          echo "===== APK REPOSITORY DIRECTORIES ====="
+          find openwrt/bin/packages/aarch64_cortex-a53 \
+            -maxdepth 2 -type d -print
+
+          echo "===== APK FILE COUNTS ====="
+          for d in openwrt/bin/packages/aarch64_cortex-a53/*; do
+            [ -d "$d" ] || continue
+            echo "----- $d"
+            find "$d" -maxdepth 1 -type f -name '*.apk' | wc -l
+            ls -lah "$d" | head -20
+          done
+
       - name: Sign APK repositories
         run: |
           set -e
